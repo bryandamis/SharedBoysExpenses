@@ -47,6 +47,9 @@
   ul.list { list-style: none; margin: 0; padding: 0; }
   ul.list li { border-top: 1px solid var(--line); }
   ul.list li:first-child { border-top: 0; }
+  ul.list li.li-row { display: flex; align-items: center; gap: 4px; }
+  ul.list li.li-row .item { flex: 1; }
+  .trash { border: 0; background: none; min-width: 44px; min-height: 44px; font-size: 20px; padding: 6px; color: var(--warn); }
   .item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 2px; width: 100%; text-align: left; border: 0; background: none; border-radius: 0; min-height: 0; }
   .item .t { font-weight: 600; }
   .item .amt { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -112,7 +115,7 @@
       <textarea id="fNotes" maxlength="1000"></textarea>
       <div class="error hidden" id="fError" role="alert"></div>
       <div class="row" style="margin-top:16px">
-        <button type="button" class="danger hidden" id="fDelete">Delete</button>
+        <button type="button" class="danger hidden" id="fDelete">🗑 Delete</button>
         <button type="submit" class="primary" id="fSave">Save</button>
       </div>
     </form>
@@ -244,12 +247,12 @@ function render() {
     <div class="card">
       <h2>Expenses</h2>
       ${state.expenses.length ? `<ul class="list">${state.expenses.map((x) => `
-        <li><button class="item" data-edit="${x.id}">
+        <li class="li-row"><button class="item" data-edit="${x.id}">
           <span class="t">${esc(x.title)}</span><span class="amt">${money(x.amount)}</span>
           <span class="sub">${esc(shortDate(x.purchase_date))} · ${esc(kidNames(x.child_ids))} · ${esc(x.category)}${x.file_ids.length ? ' · 📎' : ''}</span>
           <span class="owed">${esc(otherUser(x.paid_by).name)} owes ${money(x.owed)}</span>
           <span class="sub">Paid by ${esc(userName(x.paid_by))}${x.report_month !== x.purchase_date.slice(0, 7) ? ' · carried over' : ''}</span><span></span>
-        </button></li>`).join('')}</ul>` : '<p class="muted">Nothing logged for this month.</p>'}
+        </button><button class="trash" data-del="${x.id}" aria-label="Delete ${esc(x.title)}" title="Delete">🗑</button></li>`).join('')}</ul>` : '<p class="muted">Nothing logged for this month.</p>'}
     </div>
     <div class="card hidden" id="settings">
       <h2>Your account</h2>
@@ -267,6 +270,13 @@ function render() {
   $('#nextM').onclick = () => { state.month = addMonths(state.month, 1); showMonth(); };
   document.querySelectorAll('[data-goto]').forEach((b) => (b.onclick = () => { state.month = b.dataset.goto; showMonth(); }));
   document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openSheet(state.expenses.find((x) => x.id === +b.dataset.edit))));
+  document.querySelectorAll('[data-del]').forEach((b) => (b.onclick = async () => {
+    const x = state.expenses.find((e) => e.id === +b.dataset.del);
+    if (!x || !confirm(`Delete "${x.title}" (${money(x.amount)})?`)) return;
+    const r = await api('/api/expenses/' + x.id, { method: 'DELETE' });
+    if (!r.ok) return alert(r.data.error || 'Could not delete.');
+    showMonth();
+  }));
   $('#addBtn').onclick = () => openSheet(null);
   $('#settingsBtn').onclick = () => {
     const st = $('#settings');
