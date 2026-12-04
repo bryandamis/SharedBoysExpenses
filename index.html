@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#1f4e46">
+<title>Shared Kid Expenses</title>
+<style>
+  :root {
+    --bg: #f5f3ee; --card: #ffffff; --ink: #1d2422; --muted: #5d6b67; --line: #e2ded5;
+    --brand: #1f4e46; --brand-ink: #ffffff; --accent: #e7f0ec; --warn: #a33b2b; --warn-bg: #fbecea;
+    --ok: #2d6a3e; --ok-bg: #e7f3ea; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  body { padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 110px); }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 17px; margin: 0 0 8px; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 12px 0; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  button, .btn { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 10px 14px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+  button.primary, .btn.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); font-weight: 600; }
+  button.danger { color: var(--warn); border-color: #e8c6c0; }
+  button:disabled { opacity: .55; cursor: default; }
+  button.link { border: 0; background: none; color: var(--brand); padding: 6px; min-height: 0; text-decoration: underline; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row > * { flex: 1; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
+  input, select, textarea { font: inherit; width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline: 3px solid #9cc4b9; outline-offset: 1px; }
+  textarea { min-height: 70px; resize: vertical; }
+  .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .month-nav strong { font-size: 18px; }
+  .month-nav button { min-width: 44px; padding: 8px 12px; }
+  .net { font-size: 24px; font-weight: 700; margin: 4px 0 8px; }
+  .net.even { color: var(--ok); }
+  .lines { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 15px; }
+  .lines div:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--accent); color: var(--brand); }
+  .pill.paid { background: var(--ok-bg); color: var(--ok); }
+  .pill.open { background: #f6efd9; color: #7a5a12; }
+  .banner { background: #fff6dd; border: 1px solid #ecd9a2; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 10px; }
+  .error { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 10px; }
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li { border-top: 1px solid var(--line); }
+  ul.list li:first-child { border-top: 0; }
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 2px; width: 100%; text-align: left; border: 0; background: none; border-radius: 0; min-height: 0; }
+  .item .t { font-weight: 600; }
+  .item .amt { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .item .sub { font-size: 13px; color: var(--muted); }
+  .item .owed { font-size: 13px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; background: #fff; min-height: 40px; }
+  .chip[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; border-radius: 0; }
+  .seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  .fab { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 16px); width: min(608px, calc(100% - 32px)); box-shadow: 0 6px 18px rgba(0,0,0,.18); font-size: 17px; }
+  .sheet { position: fixed; inset: 0; background: rgba(20, 28, 26, .45); display: none; align-items: flex-end; justify-content: center; z-index: 20; }
+  .sheet.open { display: flex; }
+  .sheet .panel { background: var(--bg); width: 100%; max-width: 640px; max-height: 94vh; overflow: auto; border-radius: 18px 18px 0 0; padding: 16px 16px calc(env(safe-area-inset-bottom) + 20px); }
+  @media (min-width: 700px) { .sheet { align-items: center; } .sheet .panel { border-radius: 18px; } }
+  .drop { border: 2px dashed #b9c9c3; border-radius: 12px; padding: 14px; text-align: center; background: #fbfaf6; }
+  .thumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .thumbs a { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--brand); }
+  .thumbs img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+  .calc { font-size: 15px; background: var(--accent); border-radius: 10px; padding: 10px 12px; margin-top: 12px; }
+  .hidden { display: none !important; }
+  .center { text-align: center; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<div class="wrap" id="app" aria-live="polite">
+  <p class="muted center" style="margin-top:40vh">Loading…</p>
+</div>
+
+<!-- Add / edit an expense -->
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="panel">
+    <div class="top"><h2 id="sheetTitle">Add expense</h2><button type="button" class="link" id="closeSheet">Close</button></div>
+    <form id="expForm" novalidate>
+      <div class="drop">
+        <input type="file" id="fileInput" accept="image/*,application/pdf" class="sr">
+        <button type="button" class="primary" id="pickFile">Add receipt photo or PDF</button>
+        <div class="muted" id="fileStatus" style="margin-top:6px"></div>
+        <div class="thumbs" id="thumbs"></div>
+      </div>
+      <label for="fTitle">Title</label>
+      <input id="fTitle" maxlength="120" placeholder="e.g. Dr. Z visit" autocomplete="off">
+      <label>Child</label>
+      <div class="chips" id="fKids"></div>
+      <div class="row">
+        <div><label for="fDate">Date</label><input id="fDate" type="date"></div>
+        <div><label for="fAmount">Amount ($)</label><input id="fAmount" inputmode="decimal" placeholder="0.00"></div>
+      </div>
+      <label for="fProvider">Provider or store</label>
+      <input id="fProvider" maxlength="120" autocomplete="off">
+      <label for="fCat">Category</label>
+      <select id="fCat"></select>
+      <label>Paid by</label>
+      <div class="seg" id="fPaidBy"></div>
+      <div class="row">
+        <div><label for="fShare">Other parent's share (%)</label><input id="fShare" inputmode="decimal"></div>
+        <div><label for="fMonth">Counts toward</label><select id="fMonth"></select></div>
+      </div>
+      <div class="calc" id="fCalc"></div>
+      <label for="fNotes">Notes (optional)</label>
+      <textarea id="fNotes" maxlength="1000"></textarea>
+      <div class="error hidden" id="fError" role="alert"></div>
+      <div class="row" style="margin-top:16px">
+        <button type="button" class="danger hidden" id="fDelete">Delete</button>
+        <button type="submit" class="primary" id="fSave">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (n) => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = (m) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
+const shortDate = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+const addMonths = (m, k) => { const d = new Date(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+async function api(path, opts = {}) {
+  const o = { method: opts.method || 'GET', headers: { 'x-cp': '1' }, credentials: 'same-origin' };
+  if (opts.body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(opts.body); }
+  const r = await fetch(path, o);
+  let j = {};
+  try { j = await r.json(); } catch { /* empty */ }
+  if (r.status === 401 && path !== '/api/login') { showLogin(); throw new Error('signed out'); }
+  return { ok: r.ok, status: r.status, data: j };
+}
+
+const state = { meta: null, month: today().slice(0, 7), expenses: [], summary: null, editing: null, files: [], kids: new Set(), paidBy: null, dupConfirmed: false };
+
+// ---------- setup and sign-in ----------
+async function start() {
+  const s = await api('/api/setup-status');
+  if (s.data.needsSetup) return showSetup();
+  const m = await api('/api/meta').catch(() => null);
+  if (!m || !m.ok) return showLogin();
+  state.meta = m.data;
+  await showMonth();
+}
+
+function showSetup() {
+  $('#app').innerHTML = `
+    <h1 style="margin-top:12px">Set up shared expenses</h1>
+    <p class="muted">This runs once. It creates the two parent accounts and your kids' names. Each parent can change their password later.</p>
+    <form class="card" id="setupForm" novalidate>
+      ${[0, 1].map((i) => `
+        <h2>Parent ${i + 1}</h2>
+        <label for="pn${i}">Name</label><input id="pn${i}" autocomplete="off">
+        <label for="pe${i}">Email</label><input id="pe${i}" type="email" autocomplete="off">
+        <label for="pp${i}">Password (at least 10 characters)</label><input id="pp${i}" type="password" autocomplete="new-password">
+        ${i === 0 ? '<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">' : ''}`).join('')}
+      <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+      <h2>Kids</h2>
+      <label for="kids">Names, separated by commas</label><input id="kids" placeholder="e.g. Eamon, Quinton" autocomplete="off">
+      <div class="error hidden" id="setupErr" role="alert"></div>
+      <button class="primary" style="width:100%;margin-top:16px">Create accounts</button>
+    </form>`;
+  $('#setupForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const body = {
+      parents: [0, 1].map((i) => ({ name: $('#pn' + i).value, email: $('#pe' + i).value, password: $('#pp' + i).value })),
+      children: $('#kids').value.split(',').map((s) => s.trim()).filter(Boolean),
+    };
+    const r = await api('/api/setup', { method: 'POST', body });
+    if (!r.ok) return showErr('#setupErr', r.data.error || 'Something went wrong.');
+    showLogin('Accounts created. Sign in.');
+  });
+}
+
+function showLogin(msg) {
+  closeSheet();
+  $('#app').innerHTML = `
+    <h1 style="margin-top:12vh" class="center">Shared Kid Expenses</h1>
+    <form class="card" id="loginForm" style="margin-top:20px" novalidate>
+      ${msg ? `<p class="muted">${esc(msg)}</p>` : ''}
+      <label for="le">Email</label><input id="le" type="email" autocomplete="username">
+      <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password">
+      <div class="error hidden" id="loginErr" role="alert"></div>
+      <button class="primary" style="width:100%;margin-top:16px">Sign in</button>
+    </form>`;
+  $('#loginForm').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const r = await api('/api/login', { method: 'POST', body: { email: $('#le').value, password: $('#lp').value } });
+    if (!r.ok) return showErr('#loginErr', r.data.error || 'Could not sign in.');
+    start();
+  });
+}
+
+function showErr(sel, text) { const el = $(sel); el.textContent = text; el.classList.remove('hidden'); }
+function hideErr(sel) { $(sel).classList.add('hidden'); }
+
+// ---------- the month ----------
+const userName = (id) => (state.meta.users.find((u) => u.id === id) || {}).name || '?';
+const kidNames = (ids) => ids.map((id) => (state.meta.children.find((k) => k.id === id) || {}).name || '?').join(' & ');
+const otherUser = (id) => state.meta.users.find((u) => u.id !== id);
+
+async function showMonth() {
+  const [e, s] = await Promise.all([api('/api/expenses?month=' + state.month), api('/api/summary?month=' + state.month)]);
+  state.expenses = e.data.expenses || [];
+  state.summary = s.data;
+  render();
+}
+
+function render() {
+  const s = state.summary;
+  const settled = !!s.settlement;
+  const netLine = s.count === 0 ? '<div class="net even">No expenses yet</div>'
+    : s.net ? `<div class="net">${esc(s.net.from.name)} owes ${esc(s.net.to.name)} ${money(s.net.amount)}</div>`
+    : '<div class="net even">Even. Nobody owes anything.</div>';
+  const earlier = (s.earlierOpen || []).length
+    ? `<div class="banner">Not marked paid yet: ${s.earlierOpen.map((x) => `<button class="link" data-goto="${x.report_month}">${esc(monthName(x.report_month))}</button>`).join(', ')}</div>` : '';
+  $('#app').innerHTML = `
+    <div class="top" style="margin-top:4px">
+      <h1>Shared Kid Expenses</h1>
+      <button class="link" id="settingsBtn">${esc(state.meta.me.name)} ▾</button>
+    </div>
+    <div class="card">
+      <div class="month-nav">
+        <button id="prevM" aria-label="Previous month">‹</button>
+        <strong>${esc(monthName(state.month))}</strong>
+        <button id="nextM" aria-label="Next month">›</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="top"><span class="muted">${s.count} expense${s.count === 1 ? '' : 's'} · ${money(s.total)} total</span>
+        ${s.count ? `<span class="pill ${settled ? 'paid' : 'open'}">${settled ? 'Paid ' + esc(shortDate(s.settlement.paid_on)) : 'Open'}</span>` : ''}</div>
+      ${netLine}
+      ${s.count ? `<div class="lines">${s.owes.map((o) => `<div>${esc(o.from.name)} owes ${esc(o.to.name)}</div><div>${money(o.amount)}</div>`).join('')}</div>` : ''}
+      ${s.count ? `<div class="row" style="margin-top:14px">
+        ${settled ? '<button id="undoPaid">Undo "paid"</button>' : '<button class="primary" id="markPaid">Mark month as paid</button>'}
+        <a class="btn" href="/api/export?month=${state.month}">Download for Excel</a>
+      </div>` : ''}
+      ${settled && s.settlement.note ? `<p class="muted">Note: ${esc(s.settlement.note)}</p>` : ''}
+      ${earlier}
+    </div>
+    <div class="card">
+      <h2>Expenses</h2>
+      ${state.expenses.length ? `<ul class="list">${state.expenses.map((x) => `
+        <li><button class="item" data-edit="${x.id}">
+          <span class="t">${esc(x.title)}</span><span class="amt">${money(x.amount)}</span>
+          <span class="sub">${esc(shortDate(x.purchase_date))} · ${esc(kidNames(x.child_ids))} · ${esc(x.category)}${x.file_ids.length ? ' · 📎' : ''}</span>
+          <span class="owed">${esc(otherUser(x.paid_by).name)} owes ${money(x.owed)}</span>
+          <span class="sub">Paid by ${esc(userName(x.paid_by))}${x.report_month !== x.purchase_date.slice(0, 7) ? ' · carried over' : ''}</span><span></span>
+        </button></li>`).join('')}</ul>` : '<p class="muted">Nothing logged for this month.</p>'}
+    </div>
+    <div class="card hidden" id="settings">
+      <h2>Your account</h2>
+      <form id="pwForm" novalidate>
+        <label for="pwCur">Current password</label><input id="pwCur" type="password" autocomplete="current-password">
+        <label for="pwNew">New password (at least 10 characters)</label><input id="pwNew" type="password" autocomplete="new-password">
+        <div class="error hidden" id="pwErr" role="alert"></div>
+        <div class="row" style="margin-top:12px"><button class="primary">Change password</button><button type="button" id="logoutBtn">Sign out</button></div>
+      </form>
+    </div>
+    <button class="primary fab" id="addBtn">+ Add expense</button>`;
+
+  $('#prevM').onclick = () => { state.month = addMonths(state.month, -1); showMonth(); };
+  $('#nextM').onclick = () => { state.month = addMonths(state.month, 1); showMonth(); };
+  document.querySelectorAll('[data-goto]').forEach((b) => (b.onclick = () => { state.month = b.dataset.goto; showMonth(); }));
+  document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openSheet(state.expenses.find((x) => x.id === +b.dataset.edit))));
+  $('#addBtn').onclick = () => openSheet(null);
+  $('#settingsBtn').onclick = () => { $('#settings').classList.toggle('hidden'); $('#settings').scrollIntoView({ behavior: 'smooth' }); };
+  $('#logoutBtn').onclick = async () => { await api('/api/logout', { method: 'POST', body: {} }); showLogin('Signed out.'); };
+  $('#pwForm').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const r = await api('/api/password', { method: 'POST', body: { current: $('#pwCur').value, next: $('#pwNew').value } });
+    if (!r.ok) return showErr('#pwErr', r.data.error || 'Could not change it.');
+    hideErr('#pwErr'); $('#pwCur').value = ''; $('#pwNew').value = ''; alert('Password changed.');
+  };
+  const mp = $('#markPaid');
+  if (mp) mp.onclick = async () => {
+    const who = s.net ? `${s.net.from.name} paid ${s.net.to.name} ${money(s.net.amount)}` : 'The month was even';
+    const note = prompt(`${who} for ${monthName(state.month)}.\nOptional note (like "Venmo 12/5"):`, '');
+    if (note === null) return;
+    const r = await api('/api/settle', { method: 'POST', body: { month: state.month, paidOn: today(), note } });
+    if (!r.ok) return alert(r.data.error || 'Could not mark it paid.');
+    showMonth();
+  };
+  const up = $('#undoPaid');
+  if (up) up.onclick = async () => {
+    if (!confirm(`Undo "paid" for ${monthName(state.month)}? Expenses go back to open so they can be changed.`)) return;
+    await api('/api/settle/' + state.month, { method: 'DELETE' });
+    showMonth();
+  };
+}
+
+// ---------- add / edit sheet ----------
+function monthOptions(selected) {
+  const base = today().slice(0, 7);
+  const set = new Set([selected, base, addMonths(base, -1), addMonths(base, -2), addMonths(base, 1), state.month]);
+  return [...set].filter(Boolean).sort().reverse().map((m) => `<option value="${m}" ${m === selected ? 'selected' : ''}>${esc(monthName(m))}</option>`).join('');
+}
+
+function openSheet(x) {
+  state.editing = x;
+  state.files = x ? x.file_ids.map((id) => ({ id })) : [];
+  state.kids = new Set(x ? x.child_ids : state.meta.children.length === 1 ? [state.meta.children[0].id] : []);
+  state.paidBy = x ? x.paid_by : state.meta.me.id;
+  state.dupConfirmed = false;
+  $('#sheetTitle').textContent = x ? 'Edit expense' : 'Add expense';
+  $('#fTitle').value = x ? x.title : '';
+  $('#fDate').value = x ? x.purchase_date : today();
+  $('#fAmount').value = x ? x.amount.toFixed(2) : '';
+  $('#fProvider').value = x ? x.provider || '' : '';
+  $('#fCat').innerHTML = state.meta.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('#fCat').value = x ? x.category_id : state.meta.categories[0].id;
+  $('#fShare').value = x ? x.other_share : state.meta.categories[0].default_share;
+  const defMonth = x ? x.report_month : (state.summary && state.summary.settlement ? today().slice(0, 7) : state.month);
+  $('#fMonth').innerHTML = monthOptions(defMonth);
+  $('#fNotes').value = x ? x.notes || '' : '';
+  $('#fDelete').classList.toggle('hidden', !x);
+  $('#fileStatus').textContent = state.meta.ocr ? 'We\'ll read the amount, date and provider for you to check.' : '';
+  hideErr('#fError');
+  drawKids(); drawPaidBy(); drawThumbs(); drawCalc();
+  $('#sheet').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet() { $('#sheet').classList.remove('open'); document.body.style.overflow = ''; }
+$('#closeSheet').onclick = closeSheet;
+$('#sheet').addEventListener('click', (ev) => { if (ev.target.id === 'sheet') closeSheet(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeSheet(); });
+
+function drawKids() {
+  $('#fKids').innerHTML = state.meta.children.map((k) => `<button type="button" class="chip" data-kid="${k.id}" aria-pressed="${state.kids.has(k.id)}">${esc(k.name)}</button>`).join('');
+  document.querySelectorAll('[data-kid]').forEach((b) => (b.onclick = () => { const id = +b.dataset.kid; state.kids.has(id) ? state.kids.delete(id) : state.kids.add(id); state.dupConfirmed = false; drawKids(); }));
+}
+function drawPaidBy() {
+  $('#fPaidBy').innerHTML = state.meta.users.map((u) => `<button type="button" data-paid="${u.id}" aria-pressed="${state.paidBy === u.id}">${esc(u.name)}</button>`).join('');
+  document.querySelectorAll('[data-paid]').forEach((b) => (b.onclick = () => { state.paidBy = +b.dataset.paid; drawPaidBy(); drawCalc(); }));
+}
+function drawThumbs() {
+  $('#thumbs').innerHTML = state.files.map((f) => f.preview
+    ? `<a href="${f.preview}" target="_blank" rel="noopener"><img src="${f.preview}" alt="Receipt"></a>`
+    : `<a href="/api/receipts/${f.id}" target="_blank" rel="noopener">📎 Receipt ${f.id}</a>`).join('');
+}
+function drawCalc() {
+  const amt = Number($('#fAmount').value.replace(/[$,\s]/g, ''));
+  const share = Number($('#fShare').value);
+  const other = otherUser(state.paidBy);
+  if (!(amt > 0) || !(share >= 0 && share <= 100)) { $('#fCalc').textContent = 'Enter the amount to see what is owed.'; return; }
+  const owed = Math.round(Math.round(amt * 100) * share / 100) / 100;
+  $('#fCalc').innerHTML = `${esc(other.name)} owes ${esc(userName(state.paidBy))} <strong>${money(owed)}</strong> (${share}% of ${money(amt)})`;
+}
+['#fAmount', '#fShare'].forEach((s) => $(s).addEventListener('input', () => { state.dupConfirmed = false; drawCalc(); }));
+$('#fDate').addEventListener('change', () => {
+  state.dupConfirmed = false;
+  const m = $('#fDate').value.slice(0, 7);
+  if (m && !state.editing && ![...$('#fMonth').options].some((o) => o.value === m)) $('#fMonth').insertAdjacentHTML('beforeend', `<option value="${m}">${esc(monthName(m))}</option>`);
+  if (m && !state.editing && !(state.summary && state.summary.settlement && m === state.month)) $('#fMonth').value = m;
+});
+$('#fCat').addEventListener('change', () => {
+  const c = state.meta.categories.find((x) => x.id === +$('#fCat').value);
+  if (c) { $('#fShare').value = c.default_share; drawCalc(); }
+});
+
+// Receipt upload: photos are shrunk on the phone first so they upload fast.
+$('#pickFile').onclick = () => $('#fileInput').click();
+$('#fileInput').addEventListener('change', async () => {
+  const file = $('#fileInput').files[0];
+  $('#fileInput').value = '';
+  if (!file) return;
+  hideErr('#fError');
+  $('#pickFile').disabled = true;
+  $('#fileStatus').textContent = 'Uploading…';
+  try {
+    let blob = file, mime = file.type;
+    if (mime !== 'application/pdf') { blob = await shrinkImage(file); mime = 'image/jpeg'; }
+    if (blob.size > 10 * 1024 * 1024) throw new Error('That file is over 10 MB.');
+    const data = await toBase64(blob);
+    if (state.meta.ocr) $('#fileStatus').textContent = 'Reading the receipt…';
+    const r = await api('/api/receipts', { method: 'POST', body: { mime, data } });
+    if (!r.ok) throw new Error(r.data.error || 'Upload failed.');
+    state.files.push({ id: r.data.fileId, preview: mime === 'application/pdf' ? null : URL.createObjectURL(blob) });
+    drawThumbs();
+    const sg = r.data.suggestions;
+    if (sg) {
+      const filled = [];
+      if (sg.amount && !$('#fAmount').value) { $('#fAmount').value = sg.amount.toFixed(2); filled.push('amount'); }
+      if (sg.date) { $('#fDate').value = sg.date; $('#fDate').dispatchEvent(new Event('change')); filled.push('date'); }
+      if (sg.provider && !$('#fProvider').value) { $('#fProvider').value = sg.provider; filled.push('provider'); }
+      if (sg.provider && !$('#fTitle').value) $('#fTitle').value = sg.provider;
+      drawCalc();
+      $('#fileStatus').textContent = filled.length ? `Filled in the ${filled.join(', ')}. Please check them.` : 'Saved the receipt. Could not read the details, so type them in.';
+    } else {
+      $('#fileStatus').textContent = 'Receipt saved.';
+    }
+  } catch (e) {
+    $('#fileStatus').textContent = '';
+    showErr('#fError', e.message);
+  } finally { $('#pickFile').disabled = false; }
+});
+function toBase64(blob) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+}
+async function shrinkImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not open that photo. Try a JPG or PNG.')); i.src = url; });
+    const scale = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+  } finally { URL.revokeObjectURL(url); }
+}
+
+$('#expForm').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  hideErr('#fError');
+  const body = {
+    title: $('#fTitle').value, childIds: [...state.kids], categoryId: +$('#fCat').value, provider: $('#fProvider').value,
+    purchaseDate: $('#fDate').value, reportMonth: $('#fMonth').value, amount: Number($('#fAmount').value.replace(/[$,\s]/g, '')),
+    paidBy: state.paidBy, otherShare: Number($('#fShare').value), notes: $('#fNotes').value,
+    fileIds: state.files.map((f) => f.id), confirmDuplicate: state.dupConfirmed,
+  };
+  $('#fSave').disabled = true;
+  try {
+    const r = state.editing
+      ? await api('/api/expenses/' + state.editing.id, { method: 'PUT', body })
+      : await api('/api/expenses', { method: 'POST', body });
+    if (r.status === 409 && r.data.duplicate) {
+      const d = r.data.duplicate[0];
+      showErr('#fError', `This looks like a duplicate of "${d.title}" (${money(d.amount)} on ${shortDate(d.purchase_date)}). If it's a separate expense, tap Save again.`);
+      state.dupConfirmed = true;
+      return;
+    }
+    if (!r.ok) return showErr('#fError', r.data.error || 'Could not save.');
+    closeSheet();
+    state.month = body.reportMonth;
+    showMonth();
+  } finally { $('#fSave').disabled = false; }
+});
+
+$('#fDelete').onclick = async () => {
+  if (!state.editing || !confirm(`Delete "${state.editing.title}"?`)) return;
+  const r = await api('/api/expenses/' + state.editing.id, { method: 'DELETE' });
+  if (!r.ok) return showErr('#fError', r.data.error || 'Could not delete.');
+  closeSheet(); showMonth();
+};
+
+start().catch((e) => { if (e.message !== 'signed out') $('#app').innerHTML = '<p class="error">Could not load. Refresh the page to try again.</p>'; });
+</script>
+</body>
+</html>
