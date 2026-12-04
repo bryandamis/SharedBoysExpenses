@@ -138,7 +138,9 @@ async function readReceiptText(buffer, mime) {
 }
 
 // ---------- pages ----------
-app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', maxAge: 0 }));
+// The page lives in public/index.html (a copy at the top level of the repo also works).
+const PAGE = [path.join(__dirname, 'public', 'index.html'), path.join(__dirname, 'index.html')].find((f) => fs.existsSync(f));
+app.get(['/', '/index.html'], (req, res) => (PAGE ? res.sendFile(PAGE) : res.status(500).send('index.html is missing from the repo.')));
 
 // ---------- setup (only works once, while there are no accounts) ----------
 app.get('/api/setup-status', async (req, res) => {
@@ -488,3 +490,4 @@ app.get('/api/health', async (req, res) => {
   await pool.query(fs.readFileSync(schemaFile, 'utf8'));
   app.listen(PORT, () => console.log(`Co-parent expenses listening on ${PORT}; receipt reading ${VISION_API_KEY ? 'on' : 'off'}`));
 })().catch((err) => { console.error('Startup failed', err); process.exit(1); });
+
