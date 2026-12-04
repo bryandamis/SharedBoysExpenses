@@ -81,7 +81,7 @@
 <!-- Add / edit an expense -->
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="panel">
-    <div class="top"><h2 id="sheetTitle">Add expense</h2><button type="button" class="link" id="closeSheet">Close</button></div>
+    <div class="top"><button type="button" id="closeSheet" aria-label="Back">‹ Back</button><h2 id="sheetTitle" style="margin:0">Add expense</h2><span style="width:72px"></span></div>
     <form id="expForm" novalidate>
       <div class="drop">
         <input type="file" id="fileInput" accept="image/*,application/pdf" class="sr">
@@ -217,12 +217,9 @@ async function showMonth() {
 
 function render() {
   const s = state.summary;
-  const settled = !!s.settlement;
   const netLine = s.count === 0 ? '<div class="net even">No expenses yet</div>'
     : s.net ? `<div class="net">${esc(s.net.from.name)} owes ${esc(s.net.to.name)} ${money(s.net.amount)}</div>`
     : '<div class="net even">Even. Nobody owes anything.</div>';
-  const earlier = (s.earlierOpen || []).length
-    ? `<div class="banner">Not marked paid yet: ${s.earlierOpen.map((x) => `<button class="link" data-goto="${x.report_month}">${esc(monthName(x.report_month))}</button>`).join(', ')}</div>` : '';
   $('#app').innerHTML = `
     <div class="top" style="margin-top:4px">
       <h1>Shared Kid Expenses</h1>
@@ -237,15 +234,12 @@ function render() {
     </div>
     <div class="card">
       <div class="top"><span class="muted">${s.count} expense${s.count === 1 ? '' : 's'} · ${money(s.total)} total</span>
-        ${s.count ? `<span class="pill ${settled ? 'paid' : 'open'}">${settled ? 'Paid ' + esc(shortDate(s.settlement.paid_on)) : 'Open'}</span>` : ''}</div>
+</div>
       ${netLine}
       ${s.count ? `<div class="lines">${s.owes.map((o) => `<div>${esc(o.from.name)} owes ${esc(o.to.name)}</div><div>${money(o.amount)}</div>`).join('')}</div>` : ''}
       ${s.count ? `<div class="row" style="margin-top:14px">
-        ${settled ? '<button id="undoPaid">Undo "paid"</button>' : '<button class="primary" id="markPaid">Mark month as paid</button>'}
         <a class="btn" href="/api/export?month=${state.month}">Download for Excel</a>
       </div>` : ''}
-      ${settled && s.settlement.note ? `<p class="muted">Note: ${esc(s.settlement.note)}</p>` : ''}
-      ${earlier}
     </div>
     <div class="card">
       <h2>Expenses</h2>
@@ -264,6 +258,7 @@ function render() {
         <label for="pwNew">New password (at least 10 characters)</label><input id="pwNew" type="password" autocomplete="new-password">
         <div class="error hidden" id="pwErr" role="alert"></div>
         <div class="row" style="margin-top:12px"><button class="primary">Change password</button><button type="button" id="logoutBtn">Sign out</button></div>
+        <button type="button" class="link" id="settingsBack" style="margin-top:8px">‹ Back to expenses</button>
       </form>
     </div>
     <button class="primary fab" id="addBtn">+ Add expense</button>`;
@@ -273,28 +268,18 @@ function render() {
   document.querySelectorAll('[data-goto]').forEach((b) => (b.onclick = () => { state.month = b.dataset.goto; showMonth(); }));
   document.querySelectorAll('[data-edit]').forEach((b) => (b.onclick = () => openSheet(state.expenses.find((x) => x.id === +b.dataset.edit))));
   $('#addBtn').onclick = () => openSheet(null);
-  $('#settingsBtn').onclick = () => { $('#settings').classList.toggle('hidden'); $('#settings').scrollIntoView({ behavior: 'smooth' }); };
+  $('#settingsBtn').onclick = () => {
+    const st = $('#settings');
+    if (st.classList.contains('hidden')) { st.classList.remove('hidden'); history.pushState({ settings: true }, ''); st.scrollIntoView({ behavior: 'smooth' }); }
+    else if (history.state && history.state.settings) history.back(); else st.classList.add('hidden');
+  };
+  $('#settingsBack').onclick = () => { if (history.state && history.state.settings) history.back(); else $('#settings').classList.add('hidden'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('#logoutBtn').onclick = async () => { await api('/api/logout', { method: 'POST', body: {} }); showLogin('Signed out.'); };
   $('#pwForm').onsubmit = async (ev) => {
     ev.preventDefault();
     const r = await api('/api/password', { method: 'POST', body: { current: $('#pwCur').value, next: $('#pwNew').value } });
     if (!r.ok) return showErr('#pwErr', r.data.error || 'Could not change it.');
     hideErr('#pwErr'); $('#pwCur').value = ''; $('#pwNew').value = ''; alert('Password changed.');
-  };
-  const mp = $('#markPaid');
-  if (mp) mp.onclick = async () => {
-    const who = s.net ? `${s.net.from.name} paid ${s.net.to.name} ${money(s.net.amount)}` : 'The month was even';
-    const note = prompt(`${who} for ${monthName(state.month)}.\nOptional note (like "Venmo 12/5"):`, '');
-    if (note === null) return;
-    const r = await api('/api/settle', { method: 'POST', body: { month: state.month, paidOn: today(), note } });
-    if (!r.ok) return alert(r.data.error || 'Could not mark it paid.');
-    showMonth();
-  };
-  const up = $('#undoPaid');
-  if (up) up.onclick = async () => {
-    if (!confirm(`Undo "paid" for ${monthName(state.month)}? Expenses go back to open so they can be changed.`)) return;
-    await api('/api/settle/' + state.month, { method: 'DELETE' });
-    showMonth();
   };
 }
 
@@ -319,7 +304,7 @@ function openSheet(x) {
   $('#fCat').innerHTML = state.meta.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   $('#fCat').value = x ? x.category_id : state.meta.categories[0].id;
   $('#fShare').value = x ? x.other_share : state.meta.categories[0].default_share;
-  const defMonth = x ? x.report_month : (state.summary && state.summary.settlement ? today().slice(0, 7) : state.month);
+  const defMonth = x ? x.report_month : state.month;
   $('#fMonth').innerHTML = monthOptions(defMonth);
   $('#fNotes').value = x ? x.notes || '' : '';
   $('#fDelete').classList.toggle('hidden', !x);
@@ -328,9 +313,16 @@ function openSheet(x) {
   drawKids(); drawPaidBy(); drawThumbs(); drawCalc();
   $('#sheet').classList.add('open');
   document.body.style.overflow = 'hidden';
+  history.pushState({ sheet: true }, '');
 }
-function closeSheet() { $('#sheet').classList.remove('open'); document.body.style.overflow = ''; }
-$('#closeSheet').onclick = closeSheet;
+// The phone's back button or swipe closes the form instead of leaving the app.
+function closeSheet(fromHistory) {
+  if (!$('#sheet').classList.contains('open')) return;
+  $('#sheet').classList.remove('open'); document.body.style.overflow = '';
+  if (!fromHistory && history.state && history.state.sheet) history.back();
+}
+window.addEventListener('popstate', () => { closeSheet(true); const st = $('#settings'); if (st && !st.classList.contains('hidden') && !(history.state && history.state.settings)) st.classList.add('hidden'); });
+$('#closeSheet').onclick = () => closeSheet();
 $('#sheet').addEventListener('click', (ev) => { if (ev.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeSheet(); });
 
@@ -360,7 +352,7 @@ $('#fDate').addEventListener('change', () => {
   state.dupConfirmed = false;
   const m = $('#fDate').value.slice(0, 7);
   if (m && !state.editing && ![...$('#fMonth').options].some((o) => o.value === m)) $('#fMonth').insertAdjacentHTML('beforeend', `<option value="${m}">${esc(monthName(m))}</option>`);
-  if (m && !state.editing && !(state.summary && state.summary.settlement && m === state.month)) $('#fMonth').value = m;
+  if (m && !state.editing) $('#fMonth').value = m;
 });
 $('#fCat').addEventListener('change', () => {
   const c = state.meta.categories.find((x) => x.id === +$('#fCat').value);
