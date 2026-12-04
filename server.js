@@ -458,19 +458,18 @@ app.get('/api/export', requireUser(async (req, res) => {
   const lines = [];
   lines.push([q(`Shared expenses - ${month}`)].join(','));
   lines.push('');
-  lines.push(['#', 'Title', 'Children', 'Category', 'Provider', 'Purchase Date', 'Amount ($)', 'Paid By', 'Split (%)', 'Owed ($)', 'Who Owes', 'Owed To', 'Status', 'Receipts', 'Notes'].map(q).join(','));
+  lines.push(['#', 'Title', 'Children', 'Category', 'Provider', 'Purchase Date', 'Amount ($)', 'Paid By', 'Split (%)', 'Owed ($)', 'Who Owes', 'Owed To', 'Receipts', 'Notes'].map(q).join(','));
   rows.forEach((r, i) => {
     const other = users[userIds.find((id) => id !== r.paid_by)];
     lines.push([i + 1, safe(r.title), r.child_ids.map((id) => kids[id]).join(', '), r.category, safe(r.provider || ''), r.purchase_date,
       Number(r.amount).toFixed(2), users[r.paid_by], Number(r.other_share), Number(r.owed).toFixed(2), other, users[r.paid_by],
-      r.status === 'paid' ? 'Paid' : 'Open', r.file_ids.length, safe(r.notes || '')].map(q).join(','));
+      r.file_ids.length, safe(r.notes || '')].map(q).join(','));
   });
   lines.push('');
   for (const o of s.owes) lines.push([q(`Total owed by ${o.from.name} to ${o.to.name}`), q(o.amount.toFixed(2))].join(','));
   lines.push([q('Net balance'), q(s.net ? `${s.net.from.name} owes ${s.net.to.name} $${s.net.amount.toFixed(2)}` : 'Even')].join(','));
   lines.push([q('Number of expenses'), q(s.count)].join(','));
   lines.push([q('Total of expenses'), q(s.total.toFixed(2))].join(','));
-  if (s.settlement) lines.push([q('Marked paid on'), q(s.settlement.paid_on)].join(','));
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="shared-expenses-${month}.csv"`);
   res.send('﻿' + lines.join('\r\n'));
@@ -490,3 +489,4 @@ app.get('/api/health', async (req, res) => {
   await pool.query(fs.readFileSync(schemaFile, 'utf8'));
   app.listen(PORT, () => console.log(`Co-parent expenses listening on ${PORT}; receipt reading ${VISION_API_KEY ? 'on' : 'off'}`));
 })().catch((err) => { console.error('Startup failed', err); process.exit(1); });
+
