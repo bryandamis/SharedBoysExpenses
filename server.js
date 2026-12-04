@@ -490,4 +490,3 @@ app.get('/api/health', async (req, res) => {
   await pool.query(fs.readFileSync(schemaFile, 'utf8'));
   app.listen(PORT, () => console.log(`Co-parent expenses listening on ${PORT}; receipt reading ${VISION_API_KEY ? 'on' : 'off'}`));
 })().catch((err) => { console.error('Startup failed', err); process.exit(1); });
-
