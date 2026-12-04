@@ -21,6 +21,10 @@ const pool = new Pool({
     ? { rejectUnauthorized: false } : false,
 });
 
+// A dropped database connection must not take the whole app down: log it and carry on.
+pool.on('error', (err) => console.error('Database connection error (will reconnect):', err.message));
+process.on('unhandledRejection', (err) => console.error('Unhandled error:', err && err.message ? err.message : err));
+
 const app = express();
 app.set('trust proxy', 1);
 
@@ -138,8 +142,10 @@ app.use(express.static(path.join(__dirname, 'public'), { index: 'index.html', ma
 
 // ---------- setup (only works once, while there are no accounts) ----------
 app.get('/api/setup-status', async (req, res) => {
-  const { rows } = await pool.query('SELECT count(*)::int AS n FROM users');
-  res.json({ needsSetup: rows[0].n === 0, ocr: !!VISION_API_KEY });
+  try {
+    const { rows } = await pool.query('SELECT count(*)::int AS n FROM users');
+    res.json({ needsSetup: rows[0].n === 0, ocr: !!VISION_API_KEY });
+  } catch (err) { console.error('setup-status', err.message); res.status(500).json({ error: 'server_error' }); }
 });
 
 app.post('/api/setup', express.json({ limit: '20kb' }), async (req, res) => {
@@ -476,7 +482,9 @@ app.get('/api/health', async (req, res) => {
 // ---------- start ----------
 (async () => {
   if (!process.env.DATABASE_URL) { console.error('DATABASE_URL is not set.'); process.exit(1); }
-  await pool.query(fs.readFileSync(path.join(__dirname, 'db', 'schema.sql'), 'utf8'));
+  // The table setup lives in db/schema.sql (a copy at the top level also works).
+  const schemaFile = [path.join(__dirname, 'db', 'schema.sql'), path.join(__dirname, 'schema.sql')].find((f) => fs.existsSync(f));
+  if (!schemaFile) { console.error('Could not find db/schema.sql in the repo. Add it in GitHub, inside a folder named db.'); process.exit(1); }
+  await pool.query(fs.readFileSync(schemaFile, 'utf8'));
   app.listen(PORT, () => console.log(`Co-parent expenses listening on ${PORT}; receipt reading ${VISION_API_KEY ? 'on' : 'off'}`));
 })().catch((err) => { console.error('Startup failed', err); process.exit(1); });
-
