@@ -321,11 +321,9 @@ async function saveExpense(req, res, id) {
   if (error) return res.status(400).json({ error });
   const cat = await pool.query('SELECT id FROM categories WHERE id = $1', [e.categoryId]);
   if (!cat.rows[0]) return res.status(400).json({ error: 'Pick a category.' });
-  if (await isSettled(e.reportMonth)) return res.status(409).json({ error: `${e.reportMonth} is already marked as paid. Count this expense toward a later month, or undo that month's payment first.` });
   if (id) {
-    const old = await pool.query('SELECT report_month, status FROM expenses WHERE id = $1 AND deleted_at IS NULL', [id]);
+    const old = await pool.query('SELECT 1 FROM expenses WHERE id = $1 AND deleted_at IS NULL', [id]);
     if (!old.rows[0]) return res.status(404).json({ error: 'That expense is gone.' });
-    if (await isSettled(old.rows[0].report_month)) return res.status(409).json({ error: 'That month is already marked as paid. Undo the payment to change it.' });
   }
   if (!req.body.confirmDuplicate) {
     const dups = await findDuplicates(e, id);
@@ -362,9 +360,8 @@ app.put('/api/expenses/:id', express.json({ limit: '50kb' }), requireUser((req, 
 
 app.delete('/api/expenses/:id', requireUser(async (req, res) => {
   const id = Number(req.params.id) || 0;
-  const { rows } = await pool.query('SELECT report_month FROM expenses WHERE id = $1 AND deleted_at IS NULL', [id]);
+  const { rows } = await pool.query('SELECT 1 FROM expenses WHERE id = $1 AND deleted_at IS NULL', [id]);
   if (!rows[0]) return res.status(404).json({ error: 'That expense is gone.' });
-  if (await isSettled(rows[0].report_month)) return res.status(409).json({ error: 'That month is already marked as paid. Undo the payment to change it.' });
   await pool.query('UPDATE expenses SET deleted_at = now(), updated_by = $1 WHERE id = $2', [req.user.id, id]);
   res.json({ ok: true });
 }));
@@ -487,6 +484,9 @@ app.get('/api/health', async (req, res) => {
   const schemaFile = [path.join(__dirname, 'db', 'schema.sql'), path.join(__dirname, 'schema.sql')].find((f) => fs.existsSync(f));
   if (!schemaFile) { console.error('Could not find db/schema.sql in the repo. Add it in GitHub, inside a folder named db.'); process.exit(1); }
   await pool.query(fs.readFileSync(schemaFile, 'utf8'));
+  // "Mark month as paid" was removed: clear any old paid marks so every month can be edited.
+  await pool.query(`DELETE FROM settlements`);
+  await pool.query(`UPDATE expenses SET status = 'open' WHERE status = 'paid'`);
   app.listen(PORT, () => console.log(`Co-parent expenses listening on ${PORT}; receipt reading ${VISION_API_KEY ? 'on' : 'off'}`));
 })().catch((err) => { console.error('Startup failed', err); process.exit(1); });
 
